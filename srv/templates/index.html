@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Share a File</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main>
+    <h1>📁 Share a File</h1>
+    <p class="subtitle">Anonymous, ephemeral file sharing. Upload up to 100 MB. Files auto-expire.</p>
+
+    <form id="createForm" class="create-form">
+      <div class="form-row">
+        <label for="filename">Filename</label>
+        <input type="text" id="filename" name="filename" placeholder="e.g. report.pdf" required />
+      </div>
+      <div class="form-row">
+        <label for="expiry">Expires after</label>
+        <select id="expiry" name="expiry">
+          <option value="5m">5 minutes</option>
+          <option value="15m">15 minutes</option>
+          <option value="30m">30 minutes</option>
+          <option value="1h" selected>1 hour</option>
+          <option value="4h">4 hours</option>
+        </select>
+      </div>
+      <div class="form-row checkbox-row">
+        <label>
+          <input type="checkbox" id="deleteAfterDownload" />
+          Delete after first download
+        </label>
+      </div>
+      <button type="submit" id="createBtn">Create Share</button>
+    </form>
+
+    <div id="result" class="result hidden">
+      <h2>✅ Share Created</h2>
+      <div class="info-block">
+        <div class="info-item">
+          <span class="info-label">Expires at</span>
+          <span class="info-value" id="expiresAt"></span>
+        </div>
+      </div>
+
+      <div class="cmd-block">
+        <h3>1. Upload your file</h3>
+        <p class="hint">Run this from the directory containing your file:</p>
+        <div class="cmd-copy">
+          <code id="uploadCmd"></code>
+          <button class="copy-btn" data-target="uploadCmd" title="Copy">📋</button>
+        </div>
+      </div>
+
+      <div class="cmd-block">
+        <h3>2. Download URL</h3>
+        <div class="cmd-copy">
+          <a id="downloadLink" href="#" target="_blank"><code id="downloadURL"></code></a>
+          <button class="copy-btn" data-target="downloadURL" title="Copy">📋</button>
+        </div>
+      </div>
+
+      <div class="cmd-block">
+        <h3>3. Download via curl</h3>
+        <div class="cmd-copy">
+          <code id="downloadCmd"></code>
+          <button class="copy-btn" data-target="downloadCmd" title="Copy">📋</button>
+        </div>
+      </div>
+
+      <button id="newShareBtn" class="secondary-btn">Create Another Share</button>
+    </div>
+  </main>
+
+  <div class="toast hidden" id="toast">Copied!</div>
+
+  <script>
+    const BASE = {{.BaseURL}};
+
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('createBtn');
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
+
+      try {
+        const resp = await fetch('/api/share', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            filename: document.getElementById('filename').value,
+            expiry: document.getElementById('expiry').value,
+            delete_after_download: document.getElementById('deleteAfterDownload').checked,
+          }),
+        });
+
+        if (!resp.ok) {
+          const text = await resp.text();
+          alert('Error: ' + text);
+          return;
+        }
+
+        const data = await resp.json();
+        document.getElementById('uploadCmd').textContent = data.upload_curl;
+        document.getElementById('downloadURL').textContent = data.download_url;
+        document.getElementById('downloadLink').href = data.download_url;
+        document.getElementById('downloadCmd').textContent = data.download_curl;
+        document.getElementById('expiresAt').textContent = new Date(data.expires_at).toLocaleString();
+
+        document.getElementById('createForm').classList.add('hidden');
+        document.getElementById('result').classList.remove('hidden');
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Create Share';
+      }
+    });
+
+    document.getElementById('newShareBtn').addEventListener('click', () => {
+      document.getElementById('result').classList.add('hidden');
+      document.getElementById('createForm').classList.remove('hidden');
+      document.getElementById('filename').value = '';
+    });
+
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.target);
+        navigator.clipboard.writeText(target.textContent).then(() => {
+          const toast = document.getElementById('toast');
+          toast.classList.remove('hidden');
+          setTimeout(() => toast.classList.add('hidden'), 1500);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
